@@ -1,53 +1,54 @@
 package com.github.sib_energy_craft.recipes.load;
 
 import com.github.sib_energy_craft.energy_api.utils.Identifiers;
-import com.github.sib_energy_craft.machines.recipe.CookingRecipeSerializer;
 import com.github.sib_energy_craft.recipes.recipe.*;
 import com.github.sib_energy_craft.recipes.recipe.serializer.CompressingRecipeSerializer;
-import com.github.sib_energy_craft.sec_utils.load.DefaultModInitializer;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.ShapedRecipe;
-import net.minecraft.recipe.ShapedRecipeCharged;
-
-import static net.minecraft.recipe.RecipeSerializer.register;
+import com.github.sib_energy_craft.sec_common.load.DefaultModInitializer;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.crafting.AbstractCookingRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.ShapedRecipeCharged;
 
 /**
- * @author sibmaks
- * @since 0.0.1
+ * Registers custom recipe serializers.
  */
 public final class RecipeSerializers implements DefaultModInitializer {
-    public static final CookingRecipeSerializer<ExtractingRecipe> EXTRACTING;
-    public static final CookingRecipeSerializer<MaceratingRecipe> MACERATING;
-    public static final CompressingRecipeSerializer COMPRESSING;
-    public static final RecipeSerializer<ShapedRecipe> SHAPED_CHARGED;
-    public static final RecipeSerializer<IronCraftingTableRecipe> IRON_CRAFTING_TABLE_RECIPE_RECIPE;
-    public static final RecipeSerializer<PurifyingRecipe> PURIFYING_RECIPE_RECIPE;
+    public static final RecipeSerializer<ExtractingRecipe> EXTRACTING = register(
+            "extracting",
+            new RecipeSerializer<>(
+                    AbstractCookingRecipe.cookingMapCodec(ExtractingRecipe::new, 100),
+                    AbstractCookingRecipe.cookingStreamCodec(ExtractingRecipe::new)
+            )
+    );
+    public static final RecipeSerializer<MaceratingRecipe> MACERATING = register(
+            "macerating",
+            new RecipeSerializer<>(
+                    AbstractCookingRecipe.cookingMapCodec(MaceratingRecipe::new, 100),
+                    AbstractCookingRecipe.cookingStreamCodec(MaceratingRecipe::new)
+            )
+    );
+    public static final RecipeSerializer<CompressingRecipe> COMPRESSING = register(
+            "compressing",
+            CompressingRecipeSerializer.create(100)
+    );
+    public static final RecipeSerializer<ShapedRecipeCharged> SHAPED_CHARGED = register(
+            "crafting_shaped_charged",
+            ShapedRecipeCharged.SERIALIZER
+    );
+    public static final RecipeSerializer<IronCraftingTableRecipe> IRON_CRAFTING_TABLE_RECIPE_RECIPE = register(
+            "iron_crafting_table_tool",
+            IronCraftingTableRecipe.SERIALIZER
+    );
+    public static final RecipeSerializer<PurifyingRecipe> PURIFYING_RECIPE_RECIPE = register(
+            "purifying",
+            PurifyingRecipe.serializer(100)
+    );
 
-    static {
-        var extractingRecipeSerializer = new CookingRecipeSerializer<>(
-                ExtractingRecipe::new,
-                ExtractingRecipeCodecFactory.build(100),
-                100
-        );
-        EXTRACTING = register(Identifiers.asString("extracting"), extractingRecipeSerializer);
-
-        var maceratingRecipeSerializer = new CookingRecipeSerializer<>(
-                MaceratingRecipe::new,
-                MaceratingRecipeCodecFactory.build(100),
-                100
-        );
-        MACERATING = register(Identifiers.asString("macerating"), maceratingRecipeSerializer);
-
-        var compressingRecipeSerializer = new CompressingRecipeSerializer(100);
-        COMPRESSING = RecipeSerializer.register(Identifiers.asString("compressing"), compressingRecipeSerializer);
-
-        var shapedChargedRecipeSerializer = new ShapedRecipeCharged.Serializer();
-        SHAPED_CHARGED = register(Identifiers.asString("crafting_shaped_charged"), shapedChargedRecipeSerializer);
-
-        var ironCraftingTableRecipeSerializer = new IronCraftingTableRecipe.Serializer();
-        IRON_CRAFTING_TABLE_RECIPE_RECIPE = register(IronCraftingTableRecipeType.ID, ironCraftingTableRecipeSerializer);
-
-        var purifyingRecipeSerializer = new PurifyingRecipe.Serializer(100);
-        PURIFYING_RECIPE_RECIPE = register(PurifyingRecipeType.ID, purifyingRecipeSerializer);
+    private static <T extends net.minecraft.world.item.crafting.Recipe<?>> RecipeSerializer<T> register(
+            String path,
+            RecipeSerializer<T> serializer
+    ) {
+        return Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Identifiers.of(path), serializer);
     }
 }

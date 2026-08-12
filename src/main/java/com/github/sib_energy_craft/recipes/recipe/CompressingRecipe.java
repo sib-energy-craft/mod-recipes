@@ -1,110 +1,74 @@
 package com.github.sib_energy_craft.recipes.recipe;
 
-import com.github.sib_energy_craft.energy_api.utils.Identifiers;
 import com.github.sib_energy_craft.recipes.load.RecipeSerializers;
 import com.github.sib_energy_craft.recipes.load.RecipeTypes;
-import lombok.Getter;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.recipe.book.CookingRecipeCategory;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.NonNull;
 
 /**
- * @since 0.0.2
- * @author sibmaks
+ * Recipe processed by the compressor.
  */
-public class CompressingRecipe implements Recipe<Inventory> {
+public record CompressingRecipe(
+        String group,
+        CookingBookCategory category,
+        ItemStackTemplate inputTemplate,
+        ItemStackTemplate outputTemplate,
+        float experience,
+        int cookTime)
+        implements Recipe<RecipeInput> {
 
-    protected final RecipeType<?> type;
-    @Getter
-    private final CookingRecipeCategory category;
-    @Getter
-    protected final String group;
-    @Getter
-    protected final ItemStack input;
-    @Getter
-    protected final ItemStack output;
-    @Getter
-    protected final float experience;
-    @Getter
-    protected final int cookTime;
-    private final Item icon;
+    public ItemStack getInput() {
+        return inputTemplate.create();
+    }
 
-    public CompressingRecipe(@NotNull String group,
-                             @NotNull CookingRecipeCategory category,
-                             @NotNull ItemStack input,
-                             @NotNull ItemStack output,
-                             float experience,
-                             int cookTime) {
-        this.type = RecipeTypes.COMPRESSING;
-        this.group = group;
-        this.category = category;
-        this.input = input;
-        this.output = output;
-        this.experience = experience;
-        this.cookTime = cookTime;
-
-        var itemId = Identifiers.of("compressor");
-        this.icon = Registries.ITEM.getOrEmpty(itemId)
-                .orElse(Items.CRAFTING_TABLE);
+    public ItemStack getOutput() {
+        return outputTemplate.create();
     }
 
     @Override
-    public boolean matches(@NotNull Inventory inventory,
-                           @NotNull World world) {
-        var sourceSlot = inventory.getStack(0);
-        return this.input.isOf(sourceSlot.getItem()) && sourceSlot.getCount() >= this.input.getCount();
+    public boolean matches(RecipeInput inventory, @NonNull Level world) {
+        if (inventory.isEmpty()) {
+            return false;
+        }
+        var source = inventory.getItem(0);
+        return source.is(inputTemplate.item()) && source.getCount() >= inputTemplate.count();
+    }
+
+    @NonNull
+    @Override
+    public ItemStack assemble(@NonNull RecipeInput inventory) {
+        return outputTemplate.create();
     }
 
     @Override
-    public ItemStack craft(@NotNull Inventory inventory,
-                           @NotNull DynamicRegistryManager registryManager) {
-        return this.output.copy();
-    }
-
-    @Override
-    public boolean fits(int width, int height) {
+    public boolean showNotification() {
         return true;
     }
 
+    @NonNull
     @Override
-    public ItemStack getResult(@NotNull DynamicRegistryManager registryManager) {
-        return output;
-    }
-
-    @NotNull
-    @Override
-    public DefaultedList<Ingredient> getIngredients() {
-        var defaultedList = DefaultedList.<Ingredient>of();
-        defaultedList.add(Ingredient.ofStacks(this.input));
-        return defaultedList;
-    }
-
-    @NotNull
-    @Override
-    public RecipeType<?> getType() {
-        return this.type;
-    }
-
-    @NotNull
-    @Override
-    public ItemStack createIcon() {
-        return new ItemStack(icon);
-    }
-
-    @NotNull
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<CompressingRecipe> getSerializer() {
         return RecipeSerializers.COMPRESSING;
+    }
+
+    @NonNull
+    @Override
+    public RecipeType<CompressingRecipe> getType() {
+        return RecipeTypes.COMPRESSING;
+    }
+
+    @NonNull
+    @Override
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.create(Ingredient.of(inputTemplate.item().value()));
+    }
+
+    @NonNull
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.FURNACE_MISC;
     }
 }

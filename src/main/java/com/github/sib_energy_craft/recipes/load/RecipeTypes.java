@@ -1,24 +1,28 @@
 package com.github.sib_energy_craft.recipes.load;
 
 import com.github.sib_energy_craft.energy_api.utils.Identifiers;
-import com.github.sib_energy_craft.recipes.recipe.CompressingRecipe;
-import com.github.sib_energy_craft.recipes.recipe.ExtractingRecipe;
-import com.github.sib_energy_craft.recipes.recipe.MaceratingRecipe;
-import com.github.sib_energy_craft.sec_utils.load.DefaultModInitializer;
-import net.minecraft.recipe.RecipeType;
+import com.github.sib_energy_craft.recipes.recipe.*;
+import com.github.sib_energy_craft.sec_common.load.DefaultModInitializer;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.crafting.RecipeType;
 
 /**
- * @since 0.0.1
- * @author sibmaks
+ * Registers custom recipe types.
  */
 public final class RecipeTypes implements DefaultModInitializer {
-    public static final RecipeType<ExtractingRecipe> EXTRACTING;
-    public static final RecipeType<MaceratingRecipe> MACERATING;
-    public static final RecipeType<CompressingRecipe> COMPRESSING;
+    public static final RecipeType<ExtractingRecipe> EXTRACTING = register("extracting");
+    public static final RecipeType<MaceratingRecipe> MACERATING = register("macerating");
+    public static final RecipeType<CompressingRecipe> COMPRESSING = register("compressing");
+    public static final RecipeType<IronCraftingTableRecipe> IRON_CRAFTING_TABLE = register("iron_crafting_table_tool");
+    public static final RecipeType<PurifyingRecipe> PURIFYING = register("purifying");
 
-    static {
-        EXTRACTING = RecipeType.register(Identifiers.asString("extracting"));
-        MACERATING = RecipeType.register(Identifiers.asString("macerating"));
-        COMPRESSING = RecipeType.register(Identifiers.asString("compressing"));
+    private static <T extends net.minecraft.world.item.crafting.Recipe<?>> RecipeType<T> register(String path) {
+        return Registry.register(BuiltInRegistries.RECIPE_TYPE, Identifiers.of(path), new RecipeType<>() {
+            @Override
+            public String toString() {
+                return Identifiers.asString(path);
+            }
+        });
     }
 }

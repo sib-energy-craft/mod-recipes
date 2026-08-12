@@ -3,129 +3,140 @@ package com.github.sib_energy_craft.recipes.recipe;
 import com.github.sib_energy_craft.recipes.load.RecipeSerializers;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.util.dynamic.Codecs;
-import net.minecraft.world.World;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Optional;
 
 /**
- * Recipe for using in ore purifying machine, to purify ore with additional income.
- *
- * @author sibmaks
- * @since 0.0.8
+ * Recipe processed by the ore purifying machine.
  */
-@Getter
-@AllArgsConstructor
-public class PurifyingRecipe implements Recipe<Inventory> {
-
+public class PurifyingRecipe implements Recipe<RecipeInput> {
+    @Getter
     private final String group;
+    @Getter
     private final Ingredient source;
-    private final ItemStack outputMain;
-    private final ItemStack outputSide;
-    private final Optional<ItemStack> outputTrash;
+    private final ItemStackTemplate outputMainTemplate;
+    private final ItemStackTemplate outputSideTemplate;
+    private final Optional<ItemStackTemplate> outputTrashTemplate;
+    @Getter
     private final int cookingTime;
 
-    @Override
-    public boolean matches(Inventory inventory, World world) {
-        if (inventory.isEmpty()) {
-            return false;
-        }
-        return source.test(inventory.getStack(0));
+    public PurifyingRecipe(String group,
+                           Ingredient source,
+                           ItemStackTemplate outputMain,
+                           ItemStackTemplate outputSide,
+                           Optional<ItemStackTemplate> outputTrash,
+                           int cookingTime) {
+        this.group = group;
+        this.source = source;
+        this.outputMainTemplate = outputMain;
+        this.outputSideTemplate = outputSide;
+        this.outputTrashTemplate = outputTrash;
+        this.cookingTime = cookingTime;
     }
 
     @Override
-    public ItemStack craft(Inventory inventory, DynamicRegistryManager registryManager) {
-        return this.outputMain.copy();
+    public boolean matches(RecipeInput inventory, @NonNull Level world) {
+        return !inventory.isEmpty() && source.test(inventory.getItem(0));
+    }
+
+    @NonNull
+    @Override
+    public ItemStack assemble(@NonNull RecipeInput inventory) {
+        return outputMainTemplate.create();
+    }
+
+    public ItemStack getOutputMain() {
+        return outputMainTemplate.create();
+    }
+
+    public ItemStack getOutputSide() {
+        return outputSideTemplate.create();
+    }
+
+    public ItemStack getOutputTrash() {
+        return outputTrashTemplate.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
+    }
+
+    public ItemStackTemplate outputMainTemplate() {
+        return outputMainTemplate;
+    }
+
+    public ItemStackTemplate outputSideTemplate() {
+        return outputSideTemplate;
+    }
+
+    public Optional<ItemStackTemplate> outputTrashTemplate() {
+        return outputTrashTemplate;
     }
 
     public ItemStack craftSide() {
-        return this.outputSide.copy();
+        return getOutputSide();
     }
 
     public ItemStack craftTrash() {
-        return this.outputTrash
-                .orElse(ItemStack.EMPTY)
-                .copy();
+        return getOutputTrash();
+    }
+
+    @NonNull
+    @Override
+    public String group() {
+        return group;
     }
 
     @Override
-    public boolean fits(int width, int height) {
+    public boolean showNotification() {
         return true;
     }
 
+    @NonNull
     @Override
-    public ItemStack getResult(DynamicRegistryManager registryManager) {
-        return outputMain;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<PurifyingRecipe> getSerializer() {
         return RecipeSerializers.PURIFYING_RECIPE_RECIPE;
     }
 
+    @NonNull
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<PurifyingRecipe> getType() {
         return PurifyingRecipeType.INSTANCE;
     }
 
-    public static class Serializer implements RecipeSerializer<PurifyingRecipe> {
-        private final Codec<PurifyingRecipe> codec;
+    @NonNull
+    @Override
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.create(source);
+    }
 
-        public Serializer(int defaultCookingTime) {
-            this.codec = RecordCodecBuilder.create(
-                    instance -> instance.group(
-                                    Codecs.createStrictOptionalFieldCodec(Codec.STRING, "group", "")
-                                            .forGetter(PurifyingRecipe::getGroup),
-                                    Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("source")
-                                            .forGetter(PurifyingRecipe::getSource),
-                                    ItemStack.RECIPE_RESULT_CODEC.fieldOf("outputMain")
-                                            .forGetter(PurifyingRecipe::getOutputMain),
-                                    ItemStack.RECIPE_RESULT_CODEC.fieldOf("outputSide")
-                                            .forGetter(PurifyingRecipe::getOutputSide),
-                                    ItemStack.RECIPE_RESULT_CODEC.optionalFieldOf("outputTrash")
-                                            .forGetter(PurifyingRecipe::getOutputTrash),
-                                    Codec.INT.fieldOf("cookingtime")
-                                            .orElse(defaultCookingTime)
-                                            .forGetter(PurifyingRecipe::getCookingTime)
-                            )
-                            .apply(instance, PurifyingRecipe::new));
-        }
+    @NonNull
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.FURNACE_MISC;
+    }
 
-
-        @Override
-        public PurifyingRecipe read(PacketByteBuf packetByteBuf) {
-            var group = packetByteBuf.readString();
-            var source = Ingredient.fromPacket(packetByteBuf);
-            var outputMain = packetByteBuf.readItemStack();
-            var outputSide = packetByteBuf.readItemStack();
-            var outputTrash = packetByteBuf.readOptional(PacketByteBuf::readItemStack);
-            var cookingTime = packetByteBuf.readInt();
-            return new PurifyingRecipe(group, source, outputMain, outputSide, outputTrash, cookingTime);
-        }
-
-        @Override
-        public void write(PacketByteBuf packetByteBuf, PurifyingRecipe recipe) {
-            packetByteBuf.writeString(recipe.group);
-            recipe.source.write(packetByteBuf);
-            packetByteBuf.writeItemStack(recipe.outputMain);
-            packetByteBuf.writeItemStack(recipe.outputSide);
-            packetByteBuf.writeOptional(recipe.outputTrash, PacketByteBuf::writeItemStack);
-            packetByteBuf.writeInt(recipe.cookingTime);
-        }
-
-        @Override
-        public Codec<PurifyingRecipe> codec() {
-            return codec;
-        }
+    public static RecipeSerializer<PurifyingRecipe> serializer(int defaultCookingTime) {
+        var mapCodec = RecordCodecBuilder.<PurifyingRecipe>mapCodec(
+                instance -> instance.group(
+                                Codec.STRING.optionalFieldOf("group", "")
+                                        .forGetter(PurifyingRecipe::getGroup),
+                                Ingredient.CODEC.fieldOf("source")
+                                        .forGetter(PurifyingRecipe::getSource),
+                                ItemStackTemplate.CODEC.fieldOf("outputMain")
+                                        .forGetter(PurifyingRecipe::outputMainTemplate),
+                                ItemStackTemplate.CODEC.fieldOf("outputSide")
+                                        .forGetter(PurifyingRecipe::outputSideTemplate),
+                                ItemStackTemplate.CODEC.optionalFieldOf("outputTrash")
+                                        .forGetter(PurifyingRecipe::outputTrashTemplate),
+                                Codec.INT.optionalFieldOf("cookingtime", defaultCookingTime)
+                                        .forGetter(PurifyingRecipe::getCookingTime)
+                        )
+                        .apply(instance, PurifyingRecipe::new)
+        );
+        return new RecipeSerializer<>(mapCodec, ByteBufCodecs.fromCodecWithRegistries(mapCodec.codec()));
     }
 }

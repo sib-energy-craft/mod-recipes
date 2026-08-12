@@ -1,0 +1,28 @@
+[versions]
+java = "25"
+
+minecraft = "26.2"
+loader = "0.19.3"
+
+fabricmc = "0.157.0+26.2"
+fabricmc-loom = "1.17-SNAPSHOT"
+
+lombok = "1.18.46"
+
+sibenergycraft-energy-api = "0.1.6-26.2"
+sibenergycraft-common = "0.1.1-26.2"
+sibenergycraft-mod-api = "0.0.2-26.2"
+
+[libraries]
+minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }
+fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "loader" }
+fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabricmc" }
+
+sibenergycraft-energy-api = { module = "com.github.sib-energy-craft:energy-api", version.ref = "sibenergycraft-energy-api" }
+sibenergycraft-common = { module = "com.github.sib-energy-craft:sec-common", version.ref = "sibenergycraft-common" }
+sibenergycraft-mod-api = { module = "com.github.sib-energy-craft:sec-mod-api", version.ref = "sibenergycraft-mod-api" }
+
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
+
+[plugins]
+fabric-loom = { id = "net.fabricmc.fabric-loom", version.ref = "fabricmc-loom" }

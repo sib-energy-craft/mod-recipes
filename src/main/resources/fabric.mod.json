@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "sec-mod-recipes",
-  "version": "0.0.14",
-  "name": "SibEnergyCraft - recipes definition",
+  "version": "${version}",
+  "name": "SibEnergyCraft - Recipes definition",
   "authors": [
     "sibmaks"
   ],
@@ -10,9 +10,12 @@
   "license": "MIT",
   "environment": "*",
   "depends": {
-    "fabricloader": ">=0.14.21",
-    "fabric": "*",
-    "minecraft": "1.20.4"
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "sec-common": ">=0.1.1-26.2",
+    "sec-energy-api": ">=0.1.6-26.2",
+    "sec-mod-api": ">=0.0.2-26.2",
+    "minecraft": "${minecraft_version}"
   },
   "entrypoints": {
     "main": [

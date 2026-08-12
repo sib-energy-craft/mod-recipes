@@ -2,77 +2,65 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 plugins {
-    id("fabric-loom") version "1.6-SNAPSHOT"
+    alias(libs.plugins.fabric.loom)
     id("maven-publish")
     id("java")
 }
 
-version = project.property("mod_version") as String
-group = project.property("maven_group") as String
-
-allprojects {
-    apply(plugin = "fabric-loom")
-    apply(plugin = "java")
-
-    java {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    repositories {
-        mavenCentral()
-        maven(url = "https://sibmaks.ru/repository/maven-snapshots/")
-        maven(url = "https://sibmaks.ru/repository/maven-releases/")
-    }
-
+repositories {
+    mavenLocal()
+    mavenCentral()
 }
 
 dependencies {
-    compileOnly("org.projectlombok:lombok:${project.property("lombok_version")}")
-    annotationProcessor("org.projectlombok:lombok:${project.property("lombok_version")}")
+    compileOnly(libs.lombok)
+    annotationProcessor(libs.lombok)
 
-    // To change the versions see the gradle.properties file
-    minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
-    mappings("net.fabricmc:yarn:${project.property("yarn_mappings")}:v2")
-    modImplementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
+    minecraft(libs.minecraft)
+    implementation(libs.fabric.loader)
+    implementation(libs.fabric.api)
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_version")}")
+    implementation(libs.sibenergycraft.energy.api)
+    implementation(libs.sibenergycraft.common)
+    implementation(libs.sibenergycraft.mod.api)
+}
 
-    modImplementation("com.github.sib-energy-craft:energy-api:${project.property("sec_energy_api_version")}")
-    modImplementation("com.github.sib-energy-craft:sec-utils:${project.property("sec_utils_version")}")
+val minecraftVersion = libs.versions.minecraft.get()
 
-    modImplementation("com.github.sib-energy-craft:sec-mod-api:${project.property("sec_mod_api_version")}")
+version = System.getenv("VERSION") ?: "unspecified"
+group = project.property("maven_group") as String
+
+val targetJavaVersion = libs.versions.java.get().toInt()
+val javaVersion = JavaVersion.toVersion(targetJavaVersion)
+
+java {
+    sourceCompatibility = javaVersion
+    targetCompatibility = javaVersion
+    if (JavaVersion.current() < javaVersion) {
+        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    }
+    withJavadocJar()
+    withSourcesJar()
 }
 
 tasks.processResources {
     inputs.property("version", project.version)
     filteringCharset = "UTF-8"
 
+    val properties = project.properties.mapKeys { it.key }
+        .mapValues { it.value.toString() }
+        .toMutableMap()
+    properties["minecraft_version"] = minecraftVersion
+    properties["loader_version"] = libs.versions.loader.get()
+
     filesMatching("fabric.mod.json") {
-        expand("version" to project.version)
+        expand(properties)
     }
 }
 
-val targetJavaVersion = (project.property("jdk_version") as String).toInt()
 tasks.withType<JavaCompile>().configureEach {
-    // ensure that the encoding is set to UTF-8, no matter what the system default is
-    // this fixes some edge cases with special characters not displaying correctly
-    // see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
-    // If Javadoc is generated, this must be specified in that task too.
     options.encoding = "UTF-8"
-    if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
-        options.release = targetJavaVersion
-    }
-}
-
-java {
-    val javaVersion = JavaVersion.toVersion(targetJavaVersion)
-    if (JavaVersion.current() < javaVersion) {
-        toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
-    }
-    withJavadocJar()
-    withSourcesJar()
+    options.release = targetJavaVersion
 }
 
 tasks.jar {
@@ -84,14 +72,14 @@ tasks.jar {
             mapOf(
                 "Specification-Title" to project.property("mod_name"),
                 "Specification-Vendor" to project.property("mod_author"),
-                "Specification-Version" to project.property("mod_version"),
+                "Specification-Version" to version,
                 "Implementation-Title" to project.name,
-                "Implementation-Version" to project.property("mod_version"),
+                "Implementation-Version" to version,
                 "Implementation-Vendor" to project.property("mod_author"),
                 "Implementation-Timestamp" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").format(Date()),
                 "Timestamp" to System.currentTimeMillis(),
                 "Built-On-Java" to "${System.getProperty("java.vm.version")} (${System.getProperty("java.vm.vendor")})",
-                "Build-On-Minecraft" to project.property("minecraft_version")
+                "Build-On-Minecraft" to minecraftVersion
             )
         )
     }
@@ -104,20 +92,17 @@ publishing {
             pom {
                 packaging = "jar"
                 url = "https://github.com/sib-energy-craft/mod-recipes"
-
                 licenses {
                     license {
                         name.set("The MIT License (MIT)")
                         url.set("https://www.mit.edu/~amini/LICENSE.md")
                     }
                 }
-
                 scm {
                     connection.set("scm:https://github.com/sib-energy-craft/mod-recipes.git")
                     developerConnection.set("scm:git:ssh://github.com/sib-energy-craft")
                     url.set("https://github.com/sib-energy-craft/mod-recipes")
                 }
-
                 developers {
                     developer {
                         id.set("sibmaks")
@@ -129,15 +114,6 @@ publishing {
         }
     }
     repositories {
-        maven {
-            val releasesUrl = uri("https://sibmaks.ru/repository/maven-releases/")
-            val snapshotsUrl = uri("https://sibmaks.ru/repository/maven-snapshots/")
-            url = if (version.toString().endsWith("SNAPSHOT")) snapshotsUrl else releasesUrl
-            credentials {
-                username = project.findProperty("nexus_username")?.toString() ?: System.getenv("NEXUS_USERNAME")
-                password = project.findProperty("nexus_password")?.toString() ?: System.getenv("NEXUS_PASSWORD")
-            }
-        }
         maven {
             name = "GitHubPackages"
             url = uri("https://maven.pkg.github.com/sib-energy-craft/mod-recipes")

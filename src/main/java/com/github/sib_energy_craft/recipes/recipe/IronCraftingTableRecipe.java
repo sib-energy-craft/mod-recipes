@@ -1,30 +1,39 @@
 package com.github.sib_energy_craft.recipes.recipe;
 
-import com.github.sib_energy_craft.energy_api.utils.Identifiers;
 import com.github.sib_energy_craft.recipes.load.RecipeSerializers;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import lombok.Getter;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.dynamic.Codecs;
-import net.minecraft.world.World;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
 /**
- * @author sibmaks
- * @since 0.0.1
+ * Recipe processed by the iron crafting table and related machines.
  */
-public class IronCraftingTableRecipe implements Recipe<Inventory> {
+public class IronCraftingTableRecipe implements Recipe<RecipeInput> {
+    public static final RecipeSerializer<IronCraftingTableRecipe> SERIALIZER;
+
+    static {
+        var mapCodec = RecordCodecBuilder.<IronCraftingTableRecipe>mapCodec(
+                instance -> instance.group(
+                                Codec.STRING.optionalFieldOf("group", "")
+                                        .forGetter(IronCraftingTableRecipe::getGroup),
+                                Ingredient.CODEC.fieldOf("tool")
+                                        .forGetter(IronCraftingTableRecipe::getTool),
+                                Ingredient.CODEC.fieldOf("source")
+                                        .forGetter(IronCraftingTableRecipe::getSource),
+                                ItemStackTemplate.CODEC.fieldOf("output")
+                                        .forGetter(IronCraftingTableRecipe::outputTemplate)
+                        )
+                        .apply(instance, IronCraftingTableRecipe::new)
+        );
+        SERIALIZER = new RecipeSerializer<>(mapCodec, ByteBufCodecs.fromCodecWithRegistries(mapCodec.codec()));
+    }
 
     @Getter
     private final String group;
@@ -32,102 +41,71 @@ public class IronCraftingTableRecipe implements Recipe<Inventory> {
     private final Ingredient tool;
     @Getter
     private final Ingredient source;
-    @Getter
-    private final ItemStack output;
-    private final Item icon;
+    private final ItemStackTemplate outputTemplate;
 
     public IronCraftingTableRecipe(@NotNull String group,
                                    @NotNull Ingredient tool,
                                    @NotNull Ingredient source,
-                                   @NotNull ItemStack output) {
+                                   @NotNull ItemStackTemplate output) {
         this.group = group;
         this.tool = tool;
         this.source = source;
-        this.output = output;
+        this.outputTemplate = output;
+    }
 
-        var itemId = Identifiers.of("iron_crafting_table");
-        this.icon = Registries.ITEM.getOrEmpty(itemId)
-                .orElse(Items.CRAFTING_TABLE);
+    public ItemStack getOutput() {
+        return outputTemplate.create();
+    }
+
+    public ItemStackTemplate outputTemplate() {
+        return outputTemplate;
+    }
+
+    @NonNull
+    @Override
+    public String group() {
+        return group;
     }
 
     @Override
-    public boolean matches(Inventory inventory, World world) {
-        if (inventory.size() < 2) {
-            return false;
-        }
-        return tool.test(inventory.getStack(0)) && source.test(inventory.getStack(1));
+    public boolean matches(RecipeInput inventory, @NonNull Level world) {
+        return inventory.size() >= 2
+                && tool.test(inventory.getItem(0))
+                && source.test(inventory.getItem(1));
+    }
+
+    @NonNull
+    @Override
+    public ItemStack assemble(@NonNull RecipeInput inventory) {
+        return outputTemplate.create();
     }
 
     @Override
-    public ItemStack craft(Inventory inventory, DynamicRegistryManager registryManager) {
-        return this.output.copy();
-    }
-
-    @Override
-    public boolean fits(int width, int height) {
+    public boolean showNotification() {
         return true;
     }
 
+    @NonNull
     @Override
-    public ItemStack getResult(DynamicRegistryManager registryManager) {
-        return output;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<IronCraftingTableRecipe> getSerializer() {
         return RecipeSerializers.IRON_CRAFTING_TABLE_RECIPE_RECIPE;
     }
 
+    @NonNull
     @Override
-    public RecipeType<?> getType() {
+    public RecipeType<IronCraftingTableRecipe> getType() {
         return IronCraftingTableRecipeType.INSTANCE;
     }
 
-    @NotNull
+    @NonNull
     @Override
-    public ItemStack createIcon() {
-        return new ItemStack(icon);
+    public PlacementInfo placementInfo() {
+        return PlacementInfo.create(java.util.List.of(tool, source));
     }
 
-    public static class Serializer implements RecipeSerializer<IronCraftingTableRecipe> {
-
-        private final Codec<IronCraftingTableRecipe> codec;
-
-        public Serializer() {
-            this.codec = RecordCodecBuilder.create(
-                    instance -> instance.group(
-                                    Codecs.createStrictOptionalFieldCodec(Codec.STRING, "group", "")
-                                            .forGetter(IronCraftingTableRecipe::getGroup),
-                                    Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("tool")
-                                            .forGetter(IronCraftingTableRecipe::getTool),
-                                    Ingredient.DISALLOW_EMPTY_CODEC.fieldOf("source")
-                                            .forGetter(IronCraftingTableRecipe::getSource),
-                                    ItemStack.RECIPE_RESULT_CODEC.fieldOf("output")
-                                            .forGetter(IronCraftingTableRecipe::getOutput)
-                            )
-                            .apply(instance, IronCraftingTableRecipe::new));
-        }
-
-        @Override
-        public IronCraftingTableRecipe read(PacketByteBuf packetByteBuf) {
-            var group = packetByteBuf.readString();
-            var tool = Ingredient.fromPacket(packetByteBuf);
-            var source = Ingredient.fromPacket(packetByteBuf);
-            var output = packetByteBuf.readItemStack();
-            return new IronCraftingTableRecipe(group, tool, source, output);
-        }
-
-        @Override
-        public void write(PacketByteBuf packetByteBuf, IronCraftingTableRecipe recipe) {
-            packetByteBuf.writeString(recipe.group);
-            recipe.tool.write(packetByteBuf);
-            recipe.source.write(packetByteBuf);
-            packetByteBuf.writeItemStack(recipe.output);
-        }
-
-        @Override
-        public Codec<IronCraftingTableRecipe> codec() {
-            return codec;
-        }
+    @NonNull
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.CRAFTING_MISC;
     }
 }

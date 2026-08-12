@@ -1,43 +1,80 @@
 package com.github.sib_energy_craft.recipes.recipe;
 
 import com.github.sib_energy_craft.energy_api.utils.Identifiers;
-import com.github.sib_energy_craft.machines.recipe.OpenAbstractCookingRecipe;
 import com.github.sib_energy_craft.recipes.load.RecipeSerializers;
 import com.github.sib_energy_craft.recipes.load.RecipeTypes;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.recipe.RecipeSerializer;
-import net.minecraft.recipe.book.CookingRecipeCategory;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.*;
+import org.jspecify.annotations.NonNull;
 
 /**
- * @author sibmaks
- * @since 0.0.1
+ * Recipe processed by the extractor.
  */
-public class ExtractingRecipe extends OpenAbstractCookingRecipe {
+public class ExtractingRecipe extends AbstractCookingRecipe {
     private final Item icon;
 
-    public ExtractingRecipe(String group,
-                            CookingRecipeCategory category,
-                            Ingredient input,
-                            ItemStack output,
-                            float experience,
-                            int cookTime) {
-        super(RecipeTypes.EXTRACTING, group, category, input, output, experience, cookTime);
-        var itemId = Identifiers.of("extractor");
-        this.icon = Registries.ITEM.getOrEmpty(itemId)
+    public ExtractingRecipe(
+            Recipe.CommonInfo commonInfo,
+            CookingBookInfo bookInfo,
+            Ingredient input,
+            ItemStackTemplate output,
+            float experience,
+            int cookingTime
+    ) {
+        super(commonInfo, bookInfo, input, output, experience, cookingTime);
+        this.icon = BuiltInRegistries.ITEM.getOptional(Identifiers.of("extractor"))
                 .orElse(Items.CRAFTING_TABLE);
     }
 
-    @Override
-    public ItemStack createIcon() {
-        return new ItemStack(icon);
+    public Ingredient getInput() {
+        return input();
     }
 
+    public ItemStack getOutput() {
+        return result().create();
+    }
+
+    public float getExperience() {
+        return experience();
+    }
+
+    public int getCookingTime() {
+        return cookingTime();
+    }
+
+    public String getGroup() {
+        return group();
+    }
+
+    public CookingBookCategory getCategory() {
+        return category();
+    }
+
+    @NonNull
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    protected Item furnaceIcon() {
+        return icon;
+    }
+
+    @NonNull
+    @Override
+    public RecipeSerializer<ExtractingRecipe> getSerializer() {
         return RecipeSerializers.EXTRACTING;
+    }
+
+    @NonNull
+    @Override
+    public RecipeType<ExtractingRecipe> getType() {
+        return RecipeTypes.EXTRACTING;
+    }
+
+    @NonNull
+    @Override
+    public RecipeBookCategory recipeBookCategory() {
+        return RecipeBookCategories.FURNACE_MISC;
     }
 }
